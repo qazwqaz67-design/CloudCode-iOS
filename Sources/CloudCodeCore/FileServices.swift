@@ -647,6 +647,7 @@ public struct FileService: @unchecked Sendable {
     }
 
     public func search(root: URL, query: FileSearchQuery, allowedRoot: URL? = nil) throws -> [FileEntry] {
+        try Task.checkCancellation()
         let safe = try pathGuard.validate(target: root, allowedRoot: allowedRoot, rejectSymlink: true, fileManager: fileManager)
         let baseDepth = safe.pathComponents.count
         guard let enumerator = fileManager.enumerator(at: safe, includingPropertiesForKeys: [.isDirectoryKey, .fileAllocatedSizeKey, .totalFileAllocatedSizeKey, .contentModificationDateKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles]) else { return [] }
@@ -654,8 +655,8 @@ public struct FileService: @unchecked Sendable {
         var visitedCount = 0
 
         for case let url as URL in enumerator {
+            try Task.checkCancellation()
             visitedCount += 1
-            if visitedCount % 128 == 0 { try Task.checkCancellation() }
             if visitedCount > query.maxVisited { break }
             let depth = url.pathComponents.count - baseDepth
             if depth > query.maxDepth {

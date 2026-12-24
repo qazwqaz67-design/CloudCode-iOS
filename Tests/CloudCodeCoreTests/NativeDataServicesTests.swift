@@ -370,10 +370,15 @@ final class NativeDataServicesTests: XCTestCase {
         for offset in 0..<384 {
             try Data().write(to: root.appendingPathComponent("cancel-\(offset).txt"))
         }
+        let (gate, continuation) = AsyncStream<Void>.makeStream()
         let task = Task.detached {
+            var iterator = gate.makeAsyncIterator()
+            _ = await iterator.next()
             try FileService().search(root: root, query: FileSearchQuery(maxDepth: 2, maxResults: 1_000), allowedRoot: root)
         }
         task.cancel()
+        continuation.yield(())
+        continuation.finish()
         do {
             _ = try await task.value
             XCTFail("cancelled bounded filesystem search must stop cooperatively")
